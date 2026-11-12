@@ -20,6 +20,11 @@ const ui = {
   loop: $("loop"),
   voice: $("voice"),
   voiceNote: $("voice-note"),
+  file: $("file-upload"),
+  fileButton: $("file-button"),
+  uploadStatus: $("upload-status"),
+  loadingOverlay: $("loading-overlay"),
+  loadingMessage: $("loading-message"),
   speed: $("speed"),
   wpm: $("wpm"),
   focusToggle: $("focus-toggle"),
@@ -45,6 +50,7 @@ const ui = {
 };
 
 const MAX_WORDS = 2500;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const TOUR_STORAGE_KEY = "tempo-tour-completed";
 const tourSteps = [
   {
@@ -56,7 +62,13 @@ const tourSteps = [
     target: ".editor",
     title: "Add your text",
     description:
-      "Paste or type what you want to read here. Tempo is ready for up to 2,500 words.",
+      "Paste or type text here, or upload a PDF or DOCX file up to 10 MB. Tempo reads up to 2,500 words at a time.",
+  },
+  {
+    target: ".file-upload",
+    title: "Upload a document",
+    description:
+      "Choose a PDF or DOCX to extract its text into the editor. Documents over 10 MB and scanned PDFs without selectable text aren't supported.",
   },
   {
     target: ".reader",
@@ -75,6 +87,12 @@ const tourSteps = [
     title: "Set your pace",
     description:
       "Choose a comfortable reading speed from 50 to 1,200 words per minute. Adjust it with the slider or enter a number.",
+  },
+  {
+    target: ".options",
+    title: "Listen as you read",
+    description:
+      "Turn on Read aloud to hear each word using your browser's built-in voice. Availability and voice quality depend on your device.",
   },
   {
     target: ".options",
@@ -100,7 +118,9 @@ let playbackEpoch = 0;
 let tourIndex = 0;
 let tourTrigger = null;
 
-const speechAvailable = false;
+const speechAvailable =
+  typeof window.speechSynthesis?.speak === "function" &&
+  typeof window.SpeechSynthesisUtterance === "function";
 
 // ── Time and display helpers ─────────────────────────────────────────────────
 function duration(wordCount) {
@@ -228,7 +248,7 @@ function speakWord() {
   if (!isPlaying || currentIndex < 0 || currentIndex >= words.length) return;
 
   const epoch = ++playbackEpoch;
-  const utterance = new SpeechSynthesisUtterance(words[currentIndex]);
+  const utterance = new window.SpeechSynthesisUtterance(words[currentIndex]);
   utterance.rate = Math.max(0.3, Math.min(4, wordsPerMinute / 180));
   utterance.onend = () => {
     if (epoch !== playbackEpoch || !isPlaying) return;
@@ -243,10 +263,7 @@ function speakWord() {
   utterance.onerror = (event) => {
     if (epoch !== playbackEpoch || !isPlaying) return;
     pause();
-    ui.voiceNote.textContent =
-      event?.error === "canceled"
-        ? "under rework"
-        : "under rework";
+    ui.voiceNote.textContent = `Read aloud stopped (${event.error || "speech error"}).`;
   };
 
   window.speechSynthesis.speak(utterance);
@@ -255,6 +272,100 @@ function speakWord() {
 function schedulePlayback() {
   if (ui.voice.checked && speechAvailable) speakWord();
   else tick();
+}
+
+async function extractPdfText(file) {
+  if (!window.pdfjsLib) {
+    throw new Error("The PDF reader couldn't load. Check your connection and try again.");
+  }
+
+  const loadingTask = window.pdfjsLib.getDocument({ data: await file.arrayBuffer() });
+  const pdf = await loadingTask.promise;
+  const pageTexts = [];
+  let wordCount = 0;
+
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .filter((item) => typeof item.str === "string")
+        .map((item) => `${item.str}${item.hasEOL ? "\n" : " "}`)
+        .join("");
+      pageTexts.push(pageText);
+      wordCount += tokenize(pageText).length;
+      if (wordCount >= MAX_WORDS) break;
+    }
+  } finally {
+    await pdf.destroy();
+  }
+
+  return pageTexts.join("\n");
+}
+
+async function extractDocxText(file) {
+  if (!window.mammoth) {
+    throw new Error("The DOCX reader couldn't load. Check your connection and try again.");
+  }
+
+  const result = await window.mammoth.extractRawText({
+    arrayBuffer: await file.arrayBuffer(),
+  });
+  return result.value;
+}
+
+async function uploadDocument(file) {
+  if (!file) return;
+  ui.file.value = "";
+  if (file.size > MAX_FILE_SIZE) {
+    ui.uploadStatus.dataset.state = "error";
+    ui.uploadStatus.textContent = "That file is over the 10 MB limit.";
+    return;
+  }
+
+  const extension = file.name.toLowerCase().split(".").pop();
+  if (extension !== "pdf" && extension !== "docx") {
+    ui.uploadStatus.dataset.state = "error";
+    ui.uploadStatus.textContent = "Choose a PDF or DOCX file.";
+    return;
+  }
+
+  ui.file.disabled = true;
+  ui.fileButton.disabled = true;
+  ui.uploadStatus.dataset.state = "";
+  ui.uploadStatus.textContent = `Reading ${file.name}…`;
+  ui.loadingMessage.textContent = `Reading ${file.name}…`;
+  ui.loadingOverlay.hidden = false;
+  ui.loadingMessage.focus();
+  try {
+    const extractedText =
+      extension === "pdf"
+        ? await extractPdfText(file)
+        : await extractDocxText(file);
+    const extractedWords = tokenize(extractedText);
+    if (!extractedWords.length) {
+      throw new Error("No readable text was found in that file.");
+    }
+
+    const wasTrimmed = extractedWords.length > MAX_WORDS;
+    setText(extractedText);
+    ui.uploadStatus.textContent = wasTrimmed
+      ? `Loaded ${file.name}. Text was trimmed to ${MAX_WORDS.toLocaleString()} words.`
+      : `Loaded ${file.name}.`;
+  } catch (error) {
+    console.error("Tempo couldn't read the uploaded document.", error);
+    ui.uploadStatus.dataset.state = "error";
+    ui.uploadStatus.textContent =
+      error instanceof Error
+        ? error.message
+        : "Couldn't read that file. Try another PDF or DOCX.";
+  } finally {
+    ui.file.disabled = false;
+    ui.fileButton.disabled = false;
+    ui.file.value = "";
+    ui.loadingOverlay.hidden = true;
+    ui.fileButton.focus();
+  }
 }
 
 // ── User controls ────────────────────────────────────────────────────────────
@@ -404,6 +515,10 @@ function tourHasBeenSeen() {
 ui.text.addEventListener("input", (event) =>
   setText(event.target.value, { syncTextarea: false }),
 );
+ui.file.addEventListener("change", (event) => {
+  uploadDocument(event.target.files[0]);
+});
+ui.fileButton.addEventListener("click", () => ui.file.click());
 $("edit").addEventListener("click", () => {
   pause();
   ui.text.focus();
@@ -424,6 +539,9 @@ ui.speed.addEventListener("input", (event) => setSpeed(event.target.value));
 ui.wpm.addEventListener("change", (event) => setSpeed(event.target.value));
 ui.wpm.addEventListener("blur", (event) => setSpeed(event.target.value));
 ui.voice.addEventListener("change", () => {
+  ui.voiceNote.textContent = speechAvailable
+    ? "Uses your browser's default voice."
+    : "Read aloud isn't available in this browser.";
   if (isPlaying) {
     cancelPlayback();
     schedulePlayback();
@@ -433,8 +551,13 @@ ui.voice.addEventListener("change", () => {
 if (!speechAvailable) {
   ui.voice.checked = false;
   ui.voice.disabled = true;
-  ui.voice.setAttribute("aria-label", "under rework");
-  ui.voiceNote.textContent = "under rework";
+  ui.voice.setAttribute("aria-label", "Read aloud is unavailable");
+  ui.voiceNote.textContent = "Read aloud isn't available in this browser.";
+}
+
+if (window.pdfjsLib) {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
 ui.tourLaunch.addEventListener("click", (event) => startTour(event.currentTarget));
@@ -455,6 +578,11 @@ ui.tourNext.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (!ui.loadingOverlay.hidden) {
+    if (event.code === "Tab" || event.code === "Escape") event.preventDefault();
+    return;
+  }
+
   if (!ui.tourCard.hidden) {
     if (event.code === "Escape") {
       event.preventDefault();

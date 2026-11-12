@@ -205,11 +205,127 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        flex-wrap: wrap;
+        gap: 12px;
         padding: 16px 22px;
         border-top: 1px solid var(--line);
         color: var(--muted);
         font-size: 13px;
+      }
+
+      .file-upload {
+        padding: 7px 11px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: transparent;
+        color: var(--text);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .file-upload:hover {
+        border-color: #777777;
+      }
+
+      .upload-status {
+        min-height: 16px;
+        margin: 0;
+        padding: 0 22px 14px;
+        color: var(--soft);
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+      }
+
+      .upload-status[data-state="error"] {
+        color: #e3b4b4;
+      }
+
+      .loading-overlay {
+        position: fixed;
+        z-index: 200;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        padding: 24px;
+        background: rgb(16 16 16 / 96%);
+        text-align: center;
+      }
+
+      .loading-overlay[hidden] {
+        display: none;
+      }
+
+      .loading-logo {
+        display: block;
+        width: min(280px, 72vw);
+        height: auto;
+        filter: invert(1);
+        mix-blend-mode: screen;
+        animation: loading-logo 1.8s ease-in-out infinite;
+      }
+
+      .loading-wave {
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+      }
+
+      .loading-wave span {
+        width: 4px;
+        height: 10px;
+        border-radius: 4px;
+        background: var(--white);
+        animation: loading-wave 0.9s ease-in-out infinite alternate;
+      }
+
+      .loading-wave span:nth-child(2),
+      .loading-wave span:nth-child(6) {
+        animation-delay: 0.15s;
+      }
+
+      .loading-wave span:nth-child(3),
+      .loading-wave span:nth-child(5) {
+        animation-delay: 0.3s;
+      }
+
+      .loading-wave span:nth-child(4) {
+        animation-delay: 0.45s;
+      }
+
+      .loading-message {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      @keyframes loading-logo {
+        0%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+
+        50% {
+          transform: translateY(-5px) scale(1.025);
+        }
+      }
+
+      @keyframes loading-wave {
+        to {
+          height: 30px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .loading-logo,
+        .loading-wave span {
+          animation: none;
+        }
       }
 
       .reader {
@@ -793,6 +909,24 @@
       </div>
     </section>
 
+    <div
+      class="loading-overlay"
+      id="loading-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="loading-message"
+      hidden
+    >
+      <img class="loading-logo" src="tempo-logo.png" alt="" />
+      <div class="loading-wave" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span
+        ><span></span>
+      </div>
+      <p class="loading-message" id="loading-message" tabindex="-1">
+        Reading your document…
+      </p>
+    </div>
+
     <main>
 
       <div class="workspace">
@@ -811,7 +945,19 @@
           ></textarea>
           <div class="editor-foot">
             <span id="count">0 words</span>
+            <button class="file-upload" id="file-button" type="button">
+              Upload PDF or DOCX
+            </button>
+            <input
+              id="file-upload"
+              type="file"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              hidden
+            />
           </div>
+          <p class="upload-status" id="upload-status" role="status" aria-live="polite">
+            PDF or DOCX, up to 10 MB.
+          </p>
         </section>
 
         <section class="reader" aria-label="Word reader">
@@ -901,8 +1047,8 @@
 
           <div class="options">
             <label><input type="checkbox" id="loop" /> Loop text</label>
-            <label><input type="checkbox" id="voice" /> under rework</label>
-            <span class="voice-note" id="voice-note">under rework</span>
+            <label><input type="checkbox" id="voice" /> Read aloud</label>
+            <span class="voice-note" id="voice-note">Uses your browser's default voice.</span>
           </div>
 
           <div class="focus-controls">
@@ -967,6 +1113,8 @@
       </footer>
     </main>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://unpkg.com/mammoth@1.9.0/mammoth.browser.min.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
