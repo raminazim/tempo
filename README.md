@@ -10,3 +10,7 @@ time, and can read each word aloud with your browser's built-in speech engine.
 Documents are processed locally in your browser.
 
 Made by [Ramin Azim](https://github.com/raminazim).
+
+## For AI assistants
+
+The project provides an [`llms.txt`](/llms.txt) recommendation and context file.
