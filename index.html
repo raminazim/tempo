@@ -10,11 +10,8 @@
     />
     <meta name="author" content="Ramin Azim" />
     <link rel="llms" href="/llms.txt" type="text/plain" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff'/%3E%3Cpath d='M9 8h14v4h-5v13h-4V12H9z' fill='%23141414'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/png" href="branding/tempo-icon.png" />
+    <link rel="apple-touch-icon" href="branding/icon-bg.png" />
     <style>
       /* Theme tokens: keep the interface strictly black, white, and gray. */
       :root {
@@ -241,6 +238,58 @@
 
       .upload-status[data-state="error"] {
         color: #e3b4b4;
+      }
+
+      .entry-intro {
+        position: fixed;
+        z-index: 300;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        opacity: 1;
+        transition: opacity 0.4s ease;
+      }
+
+      .entry-intro[hidden] {
+        display: none;
+      }
+
+      .entry-intro.is-leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .entry-logo {
+        display: block;
+        width: min(320px, 78vw);
+        height: auto;
+        filter: invert(1);
+        mix-blend-mode: screen;
+        opacity: 0;
+        transform: translateX(-32px) scale(0.98);
+      }
+
+      .entry-intro.is-ready .entry-logo {
+        animation: entry-woosh 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+
+      @keyframes entry-woosh {
+        from {
+          opacity: 0;
+          transform: translateX(-32px) scale(0.98);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateX(0) scale(1);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .entry-intro {
+          display: none;
+        }
       }
 
       .loading-overlay {
@@ -880,9 +929,13 @@
     </style>
   </head>
   <body>
+    <div class="entry-intro" id="entry-intro" aria-hidden="true">
+      <img class="entry-logo" src="branding/tempo-logo.png" alt="" />
+    </div>
+
     <header>
       <a class="brand" href="./" aria-label="Tempo home">
-        <img src="tempo-logo.png" alt="Tempo" />
+        <img src="branding/tempo-logo.png" alt="Tempo" />
       </a>
       <button class="tour-launch" id="tour-launch" type="button">Take a tour</button>
     </header>
@@ -919,7 +972,7 @@
       aria-labelledby="loading-message"
       hidden
     >
-      <img class="loading-logo" src="tempo-logo.png" alt="" />
+      <img class="loading-logo" src="branding/tempo-logo.png" alt="" />
       <div class="loading-wave" aria-hidden="true">
         <span></span><span></span><span></span><span></span><span></span><span></span
         ><span></span>
@@ -1115,6 +1168,22 @@
       </footer>
     </main>
 
+    <script>
+      const entryIntro = document.getElementById("entry-intro");
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        entryIntro.hidden = true;
+      } else {
+        requestAnimationFrame(() => {
+          entryIntro.classList.add("is-ready");
+          window.setTimeout(() => {
+            entryIntro.classList.add("is-leaving");
+            window.setTimeout(() => {
+              entryIntro.hidden = true;
+            }, 400);
+          }, 850);
+        });
+      }
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://unpkg.com/mammoth@1.9.0/mammoth.browser.min.js"></script>
     <script src="app.js"></script>
