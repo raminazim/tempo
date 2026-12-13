@@ -393,15 +393,18 @@
 
       .focus-toggle {
         margin-left: auto;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0;
       }
 
-      .status {
-        padding: 6px 9px;
-        border-radius: 5px;
-        background: #292929;
+      .focus-toggle:hover {
+        border-color: #777777;
         color: var(--white);
-        font-size: 11px;
-        letter-spacing: 0;
       }
 
       .stage {
@@ -775,7 +778,6 @@
         pointer-events: auto;
       }
 
-      .focus-mode .status,
       .focus-mode .progress-area,
       .focus-mode .transport,
       .focus-mode .options {
@@ -837,7 +839,6 @@
         .editor,
         .reader,
         .reader-top,
-        .status,
         .progress-area,
         .transport,
         .options,
@@ -1017,15 +1018,14 @@
 
         <section class="reader" aria-label="Word reader">
           <div class="reader-top">
-            <span class="status" id="status">Ready when you are</span>
             <button
-              class="text-button focus-toggle"
+              class="focus-toggle"
               id="focus-toggle"
               type="button"
-              aria-label="Enter focus view"
+              aria-label="Enter focus mode"
               aria-pressed="false"
             >
-              Focus
+              Focus mode
             </button>
           </div>
 

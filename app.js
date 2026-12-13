@@ -16,7 +16,6 @@ const ui = {
   restart: $("restart"),
   stop: $("stop"),
   back: $("back"),
-  status: $("status"),
   loop: $("loop"),
   voice: $("voice"),
   voiceNote: $("voice-note"),
@@ -102,9 +101,9 @@ const tourSteps = [
   },
   {
     target: "#focus-toggle",
-    title: "Find your focus",
+    title: "Focus mode",
     description:
-      "Focus hides everything but the current word. Press Escape or Exit focus to return to the full reader.",
+      "Focus mode hides everything but the current word. Press Escape or Exit focus mode to return to the full reader.",
   },
 ];
 
@@ -172,13 +171,6 @@ function render() {
   ui.focusPlay.innerHTML = isPlaying
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/></svg>';
-  ui.status.textContent = isPlaying
-    ? "In the flow"
-    : isComplete
-      ? "Reading complete"
-      : currentIndex >= 0
-        ? "Paused"
-        : "Ready when you are";
 }
 
 function tokenize(text) {
@@ -446,10 +438,9 @@ function setFocusMode(enabled) {
   ui.focusToggle.setAttribute("aria-pressed", String(enabled));
   ui.focusToggle.setAttribute(
     "aria-label",
-    enabled ? "Exit focus view" : "Enter focus view",
+    enabled ? "Exit focus mode" : "Enter focus mode",
   );
-  ui.focusToggle.textContent = enabled ? "Exit focus" : "Focus";
-  ui.status.setAttribute("aria-hidden", String(enabled));
+  ui.focusToggle.textContent = enabled ? "Exit focus mode" : "Focus mode";
   ui.focusTargets.forEach((element) => {
     element.inert = enabled;
   });
